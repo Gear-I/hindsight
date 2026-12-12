@@ -217,6 +217,17 @@ class TestDamagedAndUnparsedData(SafariTestCase):
         self.assertEqual(ARTIFACT_STATUS_FAILED, result.status)
         self.assertIn('no history_visits table', result.detail)
 
+    def test_a_folder_without_history_db_is_reported_as_failed(self):
+        # As when Safari is chosen (-b Safari) for a folder that holds another browser.
+        folder = pathlib.Path(self.root, 'Default')
+        folder.mkdir()
+        (folder / 'History').write_bytes(b'')
+        with self.assertLogs('pyhindsight.browsers.webbrowser', 'WARNING') as logs:
+            result = self.parse(str(folder)).artifact_results['History.db']
+        self.assertEqual(ARTIFACT_STATUS_FAILED, result.status)
+        self.assertIn('may not be a Safari profile', result.detail)
+        self.assertIn('may not be a Safari profile', '\n'.join(logs.output))
+
     def test_a_file_that_is_not_a_database_is_reported_as_failed(self):
         folder = pathlib.Path(self.root, 'Safari')
         folder.mkdir()
