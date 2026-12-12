@@ -94,6 +94,13 @@ class Safari(WebBrowser):
 
     def get_history(self, path, database='History.db', row_type='url'):
         log.info(f'History items from {database}:')
+        if not os.path.exists(os.path.join(path, database)):
+            # Only when Safari was chosen for a folder (-b Safari, or in the GUI):
+            # detection finds Safari profiles by this file.
+            utils.note_open_failure(
+                self, path, database, 'not found, so this folder may not be a Safari profile; '
+                'check the browser type chosen for it')
+            return None
         conn = self._open(path, database)
         if not conn:
             return None
@@ -271,12 +278,15 @@ class Safari(WebBrowser):
 
         with self.processing_display(['User Activity']) as driver:
             driver.group('User Activity')
+            # Run even without History.db, so the run reports it as failed and why,
+            # rather than finishing with no records and no reason.
+            driver.run(
+                'URL records', 'History.db', self.get_history,
+                self.profile_path, 'History.db',
+                display_value='URL records',
+                artifact='history')
+            # Only with History.db: without it, the row above already says what is wrong.
             if 'History.db' in input_listing:
-                driver.run(
-                    'URL records', 'History.db', self.get_history,
-                    self.profile_path, 'History.db',
-                    display_value='URL records',
-                    artifact='history')
                 driver.run(
                     'Deleted history records', 'History.db tombstones', self.get_history_deletions,
                     self.profile_path, 'History.db',
