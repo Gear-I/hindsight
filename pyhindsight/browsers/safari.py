@@ -133,8 +133,11 @@ class Safari(WebBrowser):
                 item_id = visit.get('history_item')
                 visit_urls[visit.get('id')] = _text(items.get(item_id, {}).get('url'))
                 visit_time = mac_absolute_to_datetime(visit.get('visit_time'), self.timezone)
+                # Two times in the same zone compare by clock time, so in the hour that
+                # repeats when clocks go back the later visit can look earlier; compare in UTC.
                 if visit_time and (item_id not in last_visit_times
-                                   or visit_time > last_visit_times[item_id]):
+                                   or visit_time.astimezone(datetime.UTC)
+                                   > last_visit_times[item_id].astimezone(datetime.UTC)):
                     last_visit_times[item_id] = visit_time
 
             for visit in visits:
