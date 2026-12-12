@@ -337,7 +337,7 @@ class TestDeletedHistory(SafariTestCase):
         self.assertIsNone(record.url)
         self.assertEqual('start_time 2024-01-15T10:00:00.250+00:00 (stored value: 727005600.25); '
                          'end_time 2024-01-15T11:00:00.250+00:00 (stored value: 727009200.25); '
-                         'generation 0', record.value)
+                         'generation 0; id 1', record.value)
         self.assertIsNone(record.interpretation)
         self.assertEqual('History.db', record.source_item)
         self.assertEqual(1, browser.artifact_results['History.db tombstones'].count)
@@ -373,7 +373,20 @@ class TestDeletedHistory(SafariTestCase):
         conn.commit()
         conn.close()
         (record,) = self.parse(folder).parsed_artifacts
-        self.assertTrue(record.value.endswith("attributes 0; generation 7; udid 'INVENTED-UDID'"))
+        self.assertTrue(record.value.endswith("attributes 0; generation 7; id 1; udid 'INVENTED-UDID'"))
+
+    def test_another_programs_database_gives_no_deletions(self):
+        folder = os.path.join(self.root, 'Other')
+        os.makedirs(folder)
+        conn = sqlite3.connect(os.path.join(folder, 'History.db'))
+        conn.execute(TOMBSTONES)
+        conn.execute('INSERT INTO history_tombstones (start_time, end_time) VALUES (?, ?)', (T0, T0))
+        conn.commit()
+        conn.close()
+        browser = self.parse(folder)
+        self.assertEqual([], browser.parsed_artifacts)
+        self.assertEqual(ARTIFACT_STATUS_FAILED, browser.artifact_results['History.db'].status)
+        self.assertEqual(0, browser.artifact_results['History.db tombstones'].count)
 
     def test_a_database_without_the_table_has_none(self):
         folder = self.make_db('Safari', items=[(1, 'https://example.com/', 1)],

@@ -179,8 +179,12 @@ class Safari(WebBrowser):
             except sqlite3.Error as e:
                 utils.note_open_failure(self, path, database, e)
                 return None
+            if 'history_visits' not in tables:
+                # Not a Safari database; get_history reports it as failed.
+                log.info(f' - {database} has no history_visits table, so its deletions are not read')
+                return 0
             if 'history_tombstones' not in tables:
-                # Safari before version 15, or not a Safari database (get_history says which).
+                # Safari before version 15.
                 log.info(f' - {database} has no history_tombstones table')
                 return 0
             for row in self._read_table(conn, 'history_tombstones', unparsed, source_item):
@@ -201,8 +205,8 @@ class Safari(WebBrowser):
         end_time = mac_absolute_to_datetime(row.get('end_time'), self.timezone)
         details = [self._describe_time('start_time', row.get('start_time')),
                    self._describe_time('end_time', row.get('end_time'))]
-        # Columns the table has in this version, other than the ones shown elsewhere.
-        for column in sorted(set(row) - {'id', 'start_time', 'end_time', 'url'}):
+        # Every other column the table has in this version; the URL has its own field.
+        for column in sorted(set(row) - {'start_time', 'end_time', 'url'}):
             value = row.get(column)
             if value is not None:
                 details.append(f'{column} {_text(value) if isinstance(value, (bytes, bytearray)) else value!r}')
