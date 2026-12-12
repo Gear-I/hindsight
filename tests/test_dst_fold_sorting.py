@@ -105,6 +105,21 @@ class TestSortingByInstant(unittest.TestCase):
         self.assertIs(untimed, ordered[3])
 
 
+class TestTheEndsOfDatetimesRange(unittest.TestCase):
+    """datetime.max stands in for a value too large to convert. In a zone behind UTC its
+    instant is past the range, and converting it raises; the sort must not."""
+
+    def test_extreme_times_sort_at_the_ends_instead_of_raising(self):
+        far = _url_item(LATER_0150_EDT)
+        far.timestamp = datetime.datetime.max.replace(tzinfo=NEW_YORK)
+        early = _url_item(LATER_0150_EDT)
+        early.timestamp = datetime.datetime.min.replace(tzinfo=zoneinfo.ZoneInfo('Asia/Tokyo'))
+        middle = _url_item(LATER_0150_EDT)
+        for ordered in (sorted([far, middle, early], key=timeline_sort_key),
+                        sorted([far, middle, early])):
+            self.assertEqual([early, middle, far], ordered)
+
+
 class TestTheTimelineSheet(unittest.TestCase):
 
     def test_xlsx_timeline_rows_are_in_the_order_they_happened(self):

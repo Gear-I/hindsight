@@ -280,6 +280,7 @@ class ArtifactResult:
 # Sorts before any real timestamp; only ever used to order un-timestamped items among
 # themselves, never rendered.
 _UNTIMED_PLACEHOLDER = datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+_UTC_MAX = datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)
 
 
 def utc_instant(timestamp):
@@ -289,14 +290,20 @@ def utc_instant(timestamp):
     compares two datetimes that share a tzinfo by clock reading alone, ignoring fold. In
     the hour that repeats when clocks go back, that puts a later time first (01:10 EST
     before 01:50 EDT). Converting to UTC compares the instants instead. A naive time is
-    taken as UTC, since mixing naive and aware datetimes raises; None stays None. Never
-    store the result: records keep their time in the zone they are shown in.
+    taken as UTC, since mixing naive and aware datetimes raises; None stays None. A time
+    whose UTC instant is past datetime's range (datetime.max, the stand-in for a value
+    too large to convert, in a zone behind UTC) is clamped to the end of the range
+    rather than raising. Never store the result: records keep their time in the zone
+    they are shown in.
     """
     if timestamp is None:
         return None
     if timestamp.tzinfo is None:
         return timestamp.replace(tzinfo=datetime.timezone.utc)
-    return timestamp.astimezone(datetime.timezone.utc)
+    try:
+        return timestamp.astimezone(datetime.timezone.utc)
+    except OverflowError:
+        return _UTC_MAX if timestamp.year == datetime.MAXYEAR else _UNTIMED_PLACEHOLDER
 
 
 def timeline_sort_key(item):
