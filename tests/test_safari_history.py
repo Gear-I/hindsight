@@ -12,7 +12,7 @@ import zoneinfo
 import openpyxl
 
 from pyhindsight.analysis import AnalysisSession
-from pyhindsight.browsers.safari import SAFARI_VISIT_ORIGINS, Safari, mac_absolute_to_datetime
+from pyhindsight.browsers.safari import MAC_EPOCH, SAFARI_VISIT_ORIGINS, Safari, mac_absolute_to_datetime
 from pyhindsight.browsers.webbrowser import ARTIFACT_STATUS_FAILED
 from pyhindsight.plugins import (
     chrome_extensions, google_searches, query_string_parser, time_discrepancy_finder)
@@ -165,6 +165,17 @@ class TestDamagedAndUnparsedData(SafariTestCase):
         self.assertIsNone(record.url)
         self.assertEqual('Orphan', record.title)
         self.assertEqual('URL unknown: history_items record 4 is missing or could not be read', record.value)
+
+    def test_the_last_visit_is_the_latest_when_clocks_go_back(self):
+        # 2024-11-03 05:50 and 06:10 UTC are 01:50 EDT and 01:10 EST in New York.
+        first = (datetime.datetime(2024, 11, 3, 5, 50, tzinfo=UTC) - MAC_EPOCH).total_seconds()
+        folder = self.make_db('Safari', items=[(1, 'https://example.com/', 2)], visits=[
+            {'history_item': 1, 'visit_time': first}, {'history_item': 1, 'visit_time': first + 1200}])
+        records = self.parse(folder, timezone=zoneinfo.ZoneInfo('America/New_York')).parsed_artifacts
+        for record in records:
+            # In UTC: Python never counts a time in the repeated hour equal to one in another zone.
+            self.assertEqual(datetime.datetime(2024, 11, 3, 6, 10, tzinfo=UTC),
+                             record.last_visit_time.astimezone(UTC))
 
     def test_a_time_finer_than_a_microsecond_keeps_its_stored_value(self):
         for value, rounded in ((727005600.0000001, True), (727005600.0000002, True),
